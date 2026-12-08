@@ -70,7 +70,11 @@
   #priceCard{width:min(980px,90vw);max-height:88vh;overflow:auto;background:#fff;border-radius:14px;border:1px solid #ddd;box-shadow:var(--shadow);padding:14px}
   #priceCard textarea{width:100%;min-height:220px;border:1px solid #cfcfcf;border-radius:10px;padding:10px;font-family:ui-monospace,Consolas,monospace;background:#fafafa}
   /* Вкладки */
-  .tabs{display:flex;gap:8px;margin-bottom:8px}
+  .tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+  .plan-route{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)}
+  .plan-route label{overflow-wrap:anywhere}
+  .plan-route small{display:block;margin-left:20px}
+  .route-card>summary{cursor:pointer;font-weight:650}
   .tab{padding:6px 10px;border:1px solid var(--border);border-radius:999px;background:#fff;cursor:pointer}
   .tab.active{background:#eef3ff;border-color:#bcd}
   .route-card{border:1px solid #d5dfed;border-radius:10px;padding:10px;margin-bottom:12px;background:#f8faff}
@@ -86,7 +90,8 @@
 <div class="wrap">
   <div class="panel">
     <div class="tabs">
-      <button class="tab active" data-tab="route">Трасса</button>
+      <button class="tab active" data-tab="route">Редактор трассы</button>
+      <button class="tab" data-tab="overview">Общий план</button>
       <button class="tab" data-tab="equipment">Оборудование</button>
       <button class="tab" data-tab="meta">Данные проекта</button>
     </div>
@@ -94,22 +99,28 @@
     <!-- TAB: ТРАССА -->
     <div id="tab-route">
       <div class="route-card">
-        <h3>Трассы проекта</h3>
+        <h3>Отдельные трассы</h3>
         <label for="routeSelect">Выбранная трасса</label><select id="routeSelect"></select>
         <div class="row"><label for="routeName">Название</label><input id="routeName" type="text" maxlength="80"></div>
-        <div class="row"><select id="routeKind" aria-label="Тип новой трассы"><option value="TR_NKU">ТР → НКУ</option><option value="NKU_NKU">НКУ → НКУ</option></select><button class="btn" id="routeAdd">Добавить трассу</button></div>
+        <div class="row"><select id="routeKind" aria-label="Тип новой трассы"><option value="TR_NKU">ТР → НКУ</option><option value="NKU_NKU">НКУ → НКУ</option></select><button class="btn" id="routeAdd">Новая пустая трасса</button></div>
         <div class="row"><button class="btn" id="routeCopy">Копия трассы</button><button class="btn" id="routeRemove">Удалить трассу</button></div>
+        <button class="btn" id="openOverview">Открыть общий план</button>
         <label id="routeOriginLabel">Координаты начала оборудования: X / Y / Z, мм</label>
         <div class="row-3"><input id="routeX" type="number" value="0" aria-label="Координата X"><input id="routeY" type="number" value="0" aria-label="Координата Y"><input id="routeZ" type="number" value="0" aria-label="Отметка Z"></div>
-        <label><input id="showAllRoutes" type="checkbox"> Показывать все трассы</label>
-        <label style="display:block"><input id="showAllDimensions" type="checkbox"> Размеры всех трасс</label>
         <small id="routeHint"></small>
-        <div class="row"><label for="specScope">Спецификация</label><select id="specScope"><option value="active">Выбранная трасса</option><option value="all">Все трассы</option></select></div>
-        <button class="btn" id="calcAll">Рассчитать все трассы</button>
         <div id="routeStatus" class="warn" role="status"></div>
       </div>
       <div class="route-card">
-        <h3>Подключённое оборудование</h3>
+        <h3>Путь трассы</h3>
+        <div class="row"><label for="manualDirection">Направление</label><select id="manualDirection"><option value="+Z">Вверх (+Z)</option><option value="-Z">Вниз (−Z)</option><option value="+X">По +X</option><option value="-X">По −X</option><option value="+Y">По +Y</option><option value="-Y">По −Y</option></select></div>
+        <div class="row"><label for="manualLength">Длина участка, мм</label><input type="number" id="manualLength" min="1" step="1" placeholder="Например, 3000"></div>
+        <button class="btn" id="addManualSegment">Добавить участок</button>
+        <p><small id="pathSummary"></small></p>
+        <p id="pathStatus" class="warn" role="status"></p>
+        <div class="row"><button class="btn" id="undo">Убрать последний участок</button><button class="btn" id="calc">Рассчитать разбиение</button></div>
+      </div>
+      <details class="route-card">
+        <summary>Подключение к размещённому оборудованию</summary>
         <div class="row"><label for="routeStartEquipment">Начало</label><select id="routeStartEquipment"></select></div>
         <div class="row"><label for="routeStartColumn">Из колонны</label><select id="routeStartColumn"></select></div>
         <div class="row"><label for="routeEndEquipment">Конец — НКУ</label><select id="routeEndEquipment"></select></div>
@@ -127,7 +138,9 @@
         </details>
         <p><button class="btn" id="routeBuildUndo" disabled>Отменить последнее действие</button></p>
         <small>Объекты размещаются на вкладке «Оборудование». Подключение НКУ — условно в центре верха выбранной колонны, ТР — корпуса. Реальные FE/FET требуют заказных чертежей.</small>
-      </div>
+      </details>
+      <details class="route-card">
+        <summary>Параметры, габариты и крепления</summary>
       <div class="row"><label>Материал шин</label>
         <select id="mat"><option value="AL" selected>Алюминий (Al)</option><option value="CU">Медь (Cu)</option></select>
       </div>
@@ -135,7 +148,6 @@
       <div class="row"><label>Номинальный ток, A</label><select id="rating"></select></div>
       <div class="row"><label>Степень защиты</label><select id="ip"><option>IP55</option><option>IP65</option></select></div>
       <div class="row"><label for="orientation">Положение шинопровода</label><select id="orientation"><option value="FLAT">На плоскость</option><option value="EDGE">На ребро</option></select></div>
-      <div id="geometryStatus" class="warn" role="status"></div>
 
       <div class="row"><label>Начало трассы</label>
         <select id="startType"><option value="NKU" selected>ГРЩ</option><option value="TR">Трансформатор</option><option value="NONE">Без оборудования</option></select>
@@ -164,23 +176,35 @@
       <div class="row"><label>Целевой шаг горизонтальных креплений, мм</label><input id="mountStep" type="number" min="1" value="1000"></div>
 
       <div class="row" style="grid-template-columns:1fr 1fr">
-        <button class="btn" id="calc">Рассчитать разбиение</button>
         <button class="btn" id="uncalc">Отменить разбиение</button>
-      </div>
-      <div class="row" style="grid-template-columns:1fr 1fr">
-        <button class="btn" id="undo">Отменить участок</button>
         <button class="btn" id="clear">Очистить трассу</button>
       </div>
+      </details>
+      <div id="geometryStatus" class="warn" role="status"></div>
       <div class="row" style="grid-template-columns:1fr 1fr">
         <button class="btn" id="fit">Подогнать</button>
         <button class="btn" id="addAnno">➕ Выноска</button>
       </div>
 
-      <div id="msg" class="warn"></div>
-      <div id="storageStatus" class="warn" role="status"></div>
-      <button class="btn hid" id="saveRecovery">Скачать сохранённые данные</button>
+    </div>
 
-      <div id="spec" style="display:none">
+    <div id="tab-overview" class="hid">
+      <div class="route-card">
+        <h3>Трассы на общем плане</h3>
+        <p><small>Отметьте трассы для общего чертежа, спецификации и экспорта. Положение каждой задаётся в её редакторе.</small></p>
+        <div id="overviewRoutes"></div>
+        <p id="overviewSummary" role="status"></p>
+        <label><input id="showAllDimensions" type="checkbox"> Показывать размеры трасс</label>
+        <div class="row"><button class="btn" id="selectAllRoutes">Выбрать все</button><button class="btn" id="calcAll">Рассчитать выбранные</button></div>
+        <p id="overviewStatus" class="warn" role="status"></p>
+      </div>
+    </div>
+
+    <div id="msg" class="warn" role="status"></div>
+    <div id="storageStatus" class="warn" role="status"></div>
+    <button class="btn hid" id="saveRecovery">Скачать сохранённые данные</button>
+
+    <div id="spec" style="display:none">
         <h3>Предварительная спецификация</h3><p class="warn">L/H — осевые размеры с плечами поворотов. Раскрой ниже — длины прямых деталей. Зелёные блоки — стыки; их размеры схематичны. Комплектность и стоимость требуют проверки.</p>
         <div class="spec-row"><div>Материал / номинал / IP</div><div id="spHeader"></div></div>
         <div class="spec-row"><div>Максимальная длина прямой секции</div><div id="spModule"></div></div>
@@ -207,7 +231,6 @@
         <div style="margin:10px 0 2px;font-weight:600">Прямые детали по заказным длинам</div>
         <table id="spTable"><thead><tr><th>Длина, мм</th><th>Кол-во, шт</th></tr></thead><tbody></tbody></table>
         <div style="margin-top:8px"><button class="btn" id="saveCSV">Сохранить CSV</button></div>
-      </div>
     </div>
 
     <!-- TAB: ДАННЫЕ ПРОЕКТА -->
@@ -352,14 +375,14 @@
 </div>
 
 <!-- Bump every local asset revision together when the HTML/module contract changes. -->
-<script src="demo-seed.js?v=20261118-public-demo-1"></script>
-<script src="vendor/xlsx.full.min.js?v=20261118-public-demo-1"></script>
-<script src="tariff-import.js?v=20261118-public-demo-1"></script>
-<script src="cad-export.js?v=20261118-public-demo-1"></script>
-<script src="routes.js?v=20261118-public-demo-1"></script>
-<script src="equipment.js?v=20261118-public-demo-1"></script>
-<script src="nku-columns.js?v=20261118-public-demo-1"></script>
-<script src="visual-style.js?v=20261118-public-demo-1"></script>
+<script src="demo-seed.js?v=20261208-route-overview-1"></script>
+<script src="vendor/xlsx.full.min.js?v=20261208-route-overview-1"></script>
+<script src="tariff-import.js?v=20261208-route-overview-1"></script>
+<script src="cad-export.js?v=20261208-route-overview-1"></script>
+<script src="routes.js?v=20261208-route-overview-1"></script>
+<script src="equipment.js?v=20261208-route-overview-1"></script>
+<script src="nku-columns.js?v=20261208-route-overview-1"></script>
+<script src="visual-style.js?v=20261208-route-overview-1"></script>
 <script>
 /* ===== ДАННЫЕ ===== */
 const R_AL=[400,500,630,800,1000,1200,1250,1600,2000,2500,3200,4000,5000];
@@ -456,17 +479,7 @@ function localToScreen(u,v){ return {x:panX+scale*u, y:panY+scale*v}; }
 function screenToLocal(e){ const r=wrap.getBoundingClientRect(); return {x:(e.clientX-r.left-panX)/scale, y:(e.clientY-r.top-panY)/scale}; }
 
 /* ===== ТАБЫ ===== */
-document.querySelectorAll('.tab').forEach(t=>{
-  t.addEventListener('click',()=>{
-    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
-    t.classList.add('active');
-    const tab=t.dataset.tab;
-    $('tab-route').classList.toggle('hid',tab!=='route');
-    $('tab-meta').classList.toggle('hid',tab!=='meta');
-    $('tab-equipment').classList.toggle('hid',tab!=='equipment');
-    setEquipmentEditing(tab==='equipment');
-  });
-});
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>openProjectTab(t.dataset.tab)));
 
 /* ===== МОДЕЛЬ ===== */
 const state={
@@ -823,17 +836,27 @@ function lengthError(value){
   if(!Number.isSafeInteger(length))return 'Введите целую длину в миллиметрах.';
   return length<MIN_LEN?`Минимальная осевая длина ${MIN_LEN} мм. Заказная длина прямой детали проверяется отдельно.`:'';
 }
-function commitLength(){
-  const L=Number(lenInput.value),error=lengthError(lenInput.value);
-  if(error){hint.textContent=error;updatePopups();return;}
+function appendRouteSegment(direction,value){
+  const error=lengthError(value);
+  if(error)return error;
+  if(!/^[+-][XYZ]$/.test(direction))return 'Выберите направление участка.';
+  const L=Number(value);
   const last=state.segs[state.segs.length-1];
-  if(last&&last.dir===state.lastDir&&!Number.isSafeInteger(last.len+L)){hint.textContent='Суммарная длина участка слишком велика.';return;}
+  if(last&&axis(last.dir)===axis(direction)&&last.dir!==direction)return 'Нельзя идти назад по той же оси.';
+  if(last&&last.dir===direction&&!Number.isSafeInteger(last.len+L))return 'Суммарная длина участка слишком велика.';
   window.__lastLen=L;
-  if(last&&last.dir===state.lastDir)last.len+=L;else state.segs.push({dir:state.lastDir,len:L});
-  state.routeRouting.mode='manual';updateEquipmentControls();hideLenPopup();fit();renderSpec();saveState();
+  state.lastDir=direction;
+  if(last&&last.dir===direction)last.len+=L;else state.segs.push({dir:direction,len:L});
+  state.routeRouting.mode='manual';updateEquipmentControls();fit();renderSpec();saveState();
+  return '';
+}
+function commitLength(){
+  const error=appendRouteSegment(state.lastDir,lenInput.value);
+  if(error){hint.textContent=error;updatePopups();return;}
+  hideLenPopup();
 }
 
-function openEdit(i){ if(!Number.isInteger(i)||!state.segs[i])return;state.editingIdx=i;editInput.value=state.segs[i].len;$('editHint').textContent='';epop.style.display='block';updatePopups();setTimeout(()=>editInput.focus({preventScroll:true}),0); }
+function openEdit(i){ if(projectTab!=='route'||!Number.isInteger(i)||!state.segs[i])return;state.editingIdx=i;editInput.value=state.segs[i].len;$('editHint').textContent='';epop.style.display='block';updatePopups();setTimeout(()=>editInput.focus({preventScroll:true}),0); }
 $('editOk').onclick=applyEdit; $('editCancel').onclick=()=>epop.style.display='none';
 editInput.addEventListener('keydown',e=>{ if(e.key==='Enter')applyEdit(); if(e.key==='Escape')epop.style.display='none'; });
 function applyEdit(){
@@ -943,6 +966,7 @@ function beginAnnotationDrag(e,a,what){
   wrap.setPointerCapture(e.pointerId);
 }
 function renderAnnos(){
+  if(projectTab==='overview'){annoLayer.innerHTML='';return;}
   ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);annoLayer.innerHTML='';ensureAnnoNumbers();
   state.annos.forEach(a=>{
     const layout=annotationLayout(a);if(!layout)return;
@@ -995,8 +1019,8 @@ function draw(){
   drawFloorBounded();
   drawSceneRoutes();
   drawFloorZeroLine();
-  if(viewMode==='ISO' && !state.calc){ placeGizmo(); drawGizmo(); giz.style.display='block'; tag.style.display='block'; } else { giz.style.display='none'; tag.style.display='none'; pop.style.display='none'; }
-  renderAnnos(); updatePopups(); updateGeometryStatus();
+  if(projectTab==='route' && viewMode==='ISO' && !state.calc){ placeGizmo(); drawGizmo(); giz.style.display='block'; tag.style.display='block'; } else { giz.style.display='none'; tag.style.display='none'; pop.style.display='none'; }
+  renderAnnos(); updatePopups(); updateGeometryStatus();updatePathSummary();
 }
 function updateGeometryStatus(){
   const warnings=[];
@@ -1106,10 +1130,10 @@ function computeSpec(){
   return {module:m,totalLen:total,straightLen,parts:map,joints:{total:connectionLayout().length,mod:jointsMod,corners:connectionLayout().filter(j=>j.kind==='corner').length,nku,tr},vert,horiz,nkuBlocks:nku,trBlocks:tr,endCap:endcap,mounts,mountStep:horizontalMountPlan([],target,$('orientation').value).step,lenHoriz:lenH,lenUp,lenDown};
 }
 function renderSpec(){
-  if(!specificationRoutes().some(route=>route.calc&&route.segs.length)){ $('spec').style.display='none';$('costTable').classList.add('hid');$('toggleCost').textContent='Показать калькуляцию'; return; }
+  if(!['route','overview'].includes(projectTab)||!specificationRoutes().some(route=>route.calc&&route.segs.length)){ $('spec').style.display='none';$('costTable').classList.add('hid');$('toggleCost').textContent='Показать калькуляцию'; return; }
   const sp=specForScope(); $('spec').style.display='block';
   const pending=specificationRoutes().filter(route=>route.segs.length&&!route.calc);
-  $('spHeader').textContent=sp.routes?`Все трассы (${sp.routes.length})${pending.length?' · разбиение не рассчитано: '+pending.map(route=>route.name).join(', '):''}`:`${$('mat').value==='CU'?'Cu':'Al'} / ${$('rating').value} A / ${$('ip').value} / ${conductorLabel()} / ${$('orientation').value==='EDGE'?'на ребро':'на плоскость'}`;
+  $('spHeader').textContent=sp.routes?`${projectTab==='overview'?'Выбранные':'Все'} трассы (${sp.routes.length})${pending.length?' · разбиение не рассчитано: '+pending.map(route=>route.name).join(', '):''}`:`${$('mat').value==='CU'?'Cu':'Al'} / ${$('rating').value} A / ${$('ip').value} / ${conductorLabel()} / ${$('orientation').value==='EDGE'?'на ребро':'на плоскость'}`;
   $('spModule').textContent=sp.routes?'По параметрам трасс':sp.module+' мм'; $('spTotalLen').textContent=sp.totalLen+' мм';
   $('spLenHoriz').textContent=sp.lenHoriz+' мм'; $('spLenUp').textContent=sp.lenUp+' мм'; $('spLenDown').textContent=sp.lenDown+' мм';
   $('spNkuBlocks').textContent=sp.nkuBlocks; $('spTrBlocks').textContent=sp.trBlocks; $('spEndCap').textContent=sp.endCap||'—';
