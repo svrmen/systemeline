@@ -1,6 +1,6 @@
 /* Route contexts reuse the established geometry engine synchronously. No renderer,
    persistence, or event may run with another route's parameters left installed. */
-const SYSTEMELINE_BUILD='20261006-two-styles-1';
+const SYSTEMELINE_BUILD='20261208-route-overview-1';
 function showStartupFailure(){
   let banner=document.getElementById('startupFailure');
   if(!banner){banner=document.createElement('div');banner.id='startupFailure';(document.querySelector('header')??document.body).appendChild(banner);}
@@ -15,6 +15,57 @@ if(!document.getElementById('routeStartColumn'))showStartupFailure();
 window.addEventListener('error',()=>{if(!window.systemelineReady)showStartupFailure();},true);
 const ROUTE_FIELDS=['segs','calc','module','dimOffsets','annos','annoSeq','lastDir','routeName','routeOffset','routeBindings','routeRouting','routePorts'];
 let routeContextDepth=0, routeInteractive=true, routesUIReady=false;
+let projectTab='route';
+const overviewExcludedRoutes=new Set();
+function saveOverviewSelection(){
+  try{localStorage.setItem(STORAGE_STATE+'.overview',JSON.stringify([...overviewExcludedRoutes]));}catch(error){}
+}
+function overviewRoutes(){return routeEntries().filter(route=>route.segs.length&&!overviewExcludedRoutes.has(route.id));}
+function updatePathSummary(){
+  const count=state.segs.length;
+  $('pathSummary').textContent=count?`Участков: ${count}. Длина по оси: ${state.segs.reduce((sum,segment)=>sum+segment.len,0)} мм.${state.calc?' Разбиение рассчитано.':' Рассчитайте разбиение для спецификации.'}`:'Добавьте первый участок или постройте путь через подключённое оборудование.';
+}
+function updateOverview(){
+  if(projectTab!=='overview')return;
+  const list=$('overviewRoutes');list.innerHTML='';
+  for(const route of routeEntries()){
+    const row=document.createElement('div');row.className='plan-route';
+    const label=document.createElement('label'),checkbox=document.createElement('input'),status=document.createElement('small');
+    checkbox.type='checkbox';checkbox.disabled=!route.segs.length;checkbox.checked=!checkbox.disabled&&!overviewExcludedRoutes.has(route.id);
+    checkbox.setAttribute('aria-label','Показать '+route.name);
+    checkbox.onchange=()=>{
+      if(checkbox.checked)overviewExcludedRoutes.delete(route.id);else overviewExcludedRoutes.add(route.id);
+      saveOverviewSelection();$('overviewStatus').textContent='';updateOverviewSummary();fit();renderSpec();
+    };
+    const name=document.createElement('span');name.textContent=' '+route.name;
+    status.textContent=route.segs.length?(route.calc?'Разбиение рассчитано':'Требуется разбиение'):'Путь ещё не построен';
+    label.appendChild(checkbox);label.appendChild(name);label.appendChild(status);row.appendChild(label);
+    const edit=document.createElement('button');edit.className='btn';edit.textContent='Открыть';edit.setAttribute('aria-label','Редактировать '+route.name);
+    edit.onclick=()=>{if(switchRoute(route.id))openProjectTab('route');else $('overviewStatus').textContent=$('routeStatus').textContent;};row.appendChild(edit);list.appendChild(row);
+  }
+  updateOverviewSummary();
+}
+function updateOverviewSummary(){
+  const selected=overviewRoutes(),count=selected.length;
+  $('overviewSummary').textContent=count?`Выбрано трасс: ${count}. Общая длина: ${selected.reduce((sum,route)=>sum+route.segs.reduce((length,s)=>length+s.len,0),0)} мм.`:'Выберите хотя бы одну построенную трассу.';
+  $('calcAll').disabled=!count;
+  $('selectAllRoutes').disabled=!routeEntries().some(route=>route.segs.length);
+}
+function openProjectTab(tab){
+  if(!['route','overview','equipment','meta'].includes(tab))return;
+  if(tab==='overview'&&projectTab!=='overview'){
+    try{commitActiveRoute();}catch(error){$('routeStatus').textContent=error.message;return;}
+  }
+  projectTab=tab;
+  state.showAllRoutes=false;state.specScope='active';
+  for(const name of ['route','overview','equipment','meta'])$('tab-'+name).classList.toggle('hid',name!==tab);
+  document.querySelectorAll('.tab').forEach(button=>button.classList.toggle('active',button.dataset.tab===tab));
+  closeRouteEditors();$('pathStatus').textContent='';$('overviewStatus').textContent='';
+  if(tab==='overview'){updateOverview();setEquipmentEditing(false);setProjection('TOP');}
+  else if(tab==='route'){setEquipmentEditing(false);setProjection('ISO');}
+  else setEquipmentEditing(tab==='equipment');
+  renderSpec();
+}
 function activeRouteData(){
   return {...singleProjectSnapshot(),id:state.activeRouteId,name:state.routeName,offset:{...state.routeOffset},lastDir:state.lastDir,bindings:{...state.routeBindings},routing:{...state.routeRouting},ports:{...state.routePorts}};
 }
@@ -41,31 +92,31 @@ function withRoute(route,action){
     Object.assign(equipmentDimensions,equipment);routeContextDepth--;
   }
 }
-function visibleRoutes(){return state.showAllRoutes?routeEntries():[activeRouteData()];}
-function specificationRoutes(){return state.specScope==='all'?routeEntries():[activeRouteData()];}
-function unionBounds(bounds,axes){return Object.fromEntries(axes.flatMap(axis=>[['min'+axis,Math.min(...bounds.map(b=>b['min'+axis]))],['max'+axis,Math.max(...bounds.map(b=>b['max'+axis]))]]));}
+function visibleRoutes(){return projectTab==='overview'?overviewRoutes():state.showAllRoutes?routeEntries():[activeRouteData()];}
+function specificationRoutes(){return projectTab==='overview'?overviewRoutes():state.specScope==='all'?routeEntries():[activeRouteData()];}
+function unionBounds(bounds,axes){return Object.fromEntries(axes.flatMap(axis=>[['min'+axis,bounds.length?Math.min(...bounds.map(b=>b['min'+axis])):0],['max'+axis,bounds.length?Math.max(...bounds.map(b=>b['max'+axis])):0]]));}
 function sceneRoutes(){return visibleRoutes().filter(route=>!(state.equipmentEditMode&&state.equipment.length&&!route.segs.length&&!route.bindings?.start));}
 function sceneFloorBounds(){return unionBounds([...sceneRoutes().map(route=>withRoute(route,floorBoundsXY)),...equipmentBounds(false)],['X','Y']);}
 function sceneProjectedBounds(){return unionBounds([...sceneRoutes().map(route=>withRoute(route,routeBoundsProjected)),...equipmentBounds(true)],['X','Y']);}
-function routeDimensionLabel(label){return state.showAllRoutes&&state.showAllDimensions&&state.routes.length>1?`${state.routeName} · ${label}`:label;}
+function routeDimensionLabel(label){return (projectTab==='overview'||state.showAllRoutes)&&state.showAllDimensions&&state.routes.length>1?`${state.routeName} · ${label}`:label;}
 function drawSceneRoutes(){
   beginVisualFrame();
   dimLayer.innerHTML='';dimensionBoxes=[];
   const routes=sceneRoutes().sort((a,b)=>Number(a.id===state.activeRouteId)-Number(b.id===state.activeRouteId));
   const activeId=state.activeRouteId;
   try{for(const route of routes)withRoute(route,()=>{
-    routeInteractive=route.id===activeId;
+    routeInteractive=projectTab!=='overview'&&route.id===activeId;
     if(!state.routeBindings.start)drawStartCab();drawPath();if(!state.routeBindings.end)drawEndCab();if(state.segs.length)drawEndCap(P().busW);
   });drawEquipmentObjects();flushVisualFrame();
   for(const route of routes)withRoute(route,()=>{
-    routeInteractive=route.id===activeId;
+    routeInteractive=projectTab!=='overview'&&route.id===activeId;
     if(!routeInteractive&&state.drawAnnoLines){ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);drawRouteAnnotations(ctx);ctx.restore();}
     if(routes.length>1&&!state.routeBindings.start)drawText3(originTop(),state.routeName,'center',-24/scale,'#365a83');
   });}finally{visualFrame.active=false;routeInteractive=true;}
 }
 function drawOverlayToCanvas(context){
   dimensionBoxes=[];const activeId=state.activeRouteId,previous=routeInteractive;
-  try{for(const route of visibleRoutes())withRoute(route,()=>{routeInteractive=route.id===activeId;drawRouteOverlayToCanvas(context);});}
+  try{for(const route of visibleRoutes())withRoute(route,()=>{routeInteractive=projectTab!=='overview'&&route.id===activeId;drawRouteOverlayToCanvas(context);});}
   finally{routeInteractive=previous;}
 }
 function validateRouteFields(){
@@ -120,11 +171,10 @@ function updateRouteControls(){
   for(const route of routeEntries()){const option=document.createElement('option');option.value=route.id;option.textContent=route.name;select.appendChild(option);}
   select.value=state.activeRouteId;$('routeName').value=state.routeName;
   for(const axis of ['X','Y','Z'])$('route'+axis).value=state.routeOffset[axis.toLowerCase()];
-  $('showAllRoutes').checked=state.showAllRoutes;$('specScope').value=state.specScope;
   $('showAllDimensions').checked=state.showAllDimensions;
   $('routeRemove').disabled=state.routes.length<=1;
   $('routeHint').textContent=state.showAllRoutes?'Общий вид. Размеры и выноски редактируются у выбранной трассы.':$('startType').value==='NONE'?'Показана выбранная трасса. Координаты — точка её начала, мм.':'Показана выбранная трасса. Координаты — нижний угол оборудования в начале, мм.';
-  updateEquipmentControls();
+  updateEquipmentControls();updateOverview();
 }
 function closeRouteEditors(){
   for(const popup of [pop,epop,apop])popup.style.display='none';
@@ -138,13 +188,17 @@ function switchRoute(id){
     $('routeStatus').textContent='';fit();renderSpec();saveState();return true;
   }catch(error){$('routeStatus').textContent='Не удалось переключить трассу: '+error.message;$('routeSelect').value=state.activeRouteId;return false;}
 }
-function addRoute(kind='TR_NKU',copy=false){
+function addRoute(kind='TR_NKU',copy=false,independent=false){
   try{
     commitActiveRoute();if(state.routes.length>=20)throw new Error('Достигнут предел 20 трасс.');
     let number=1;while(state.routes.some(route=>route.id==='r'+number))number++;
     const source=activeRouteData(),route=JSON.parse(JSON.stringify(source));
     route.id='r'+number;route.name=copy?`${source.name.slice(0,64)} (копия)`:kind==='NKU_NKU'?'Связь НКУ':`ТР${number} → НКУ${number}`;
     route.offset.y+=4000;
+    if(independent&&!copy){
+      const bounds=state.routes.filter(candidate=>candidate.segs.length).map(candidate=>withRoute(candidate,floorBoundsXY));
+      if(bounds.length)route.offset.y=Math.max(route.offset.y,...bounds.map(bound=>bound.maxY+1000));
+    }
     route.annos=[];route.annoSeq=1;route.dimOffsets=Object.fromEntries(PROJECT_VIEWS.map(view=>[view,{}]));
     route.bindings=emptyBindings();route.routing=defaultRouting();route.ports=emptyPorts();
     const copiedEquipment=[];
@@ -160,7 +214,7 @@ function addRoute(kind='TR_NKU',copy=false){
     if(!copy){
       route.segs=[];route.calc=false;route.ui.startType=kind==='NKU_NKU'?'NKU':'TR';route.ui.endType='NKU';
       if(kind!=='NKU_NKU'){route.ui.startW=2000;route.ui.startD=1400;route.ui.startH=1700;}
-      else{
+      else if(!independent){
         const ends=state.routes.filter(candidate=>candidate.segs.length&&candidate.ui.endType==='NKU').slice(0,2);
         if(ends.length===2){
           const a=withRoute(ends[0],endPoint),b=withRoute(ends[1],endPoint);
@@ -174,24 +228,35 @@ function addRoute(kind='TR_NKU',copy=false){
       }
     }
     validateProjectSnapshot({...projectSnapshot(),equipment:[...state.equipment,...copiedEquipment],routes:[...state.routes,route]});
-    state.equipment.push(...copiedEquipment);state.routes.push(route);state.showAllRoutes=true;state.specScope='all';switchRoute(route.id);
-    $('routeStatus').textContent=copy?'Скопированы трасса и её оборудование со смещением 4000 мм по Y.':linked?'Создана связь НКУ. Можно выбрать другие объекты и путь в блоке «Подключённое оборудование».':'Новая трасса пустая. Выберите её оборудование и нажмите «Построить» либо постройте путь вручную.';
+    state.equipment.push(...copiedEquipment);state.routes.push(route);
+    if(overviewExcludedRoutes.delete(route.id))saveOverviewSelection();
+    state.showAllRoutes=!independent;state.specScope=independent?'active':'all';switchRoute(route.id);
+    $('pathStatus').textContent='';$('manualLength').value='';
+    $('routeStatus').textContent=copy?'Трасса скопирована со смещением 4000 мм по Y.':linked?'Создана связь НКУ. Можно выбрать другие объекты и путь в блоке «Подключённое оборудование».':'Пустая трасса создана. Добавьте участки или выберите оборудование для построения пути.';
     return route.id;
   }catch(error){$('routeStatus').textContent=error.message;return null;}
 }
 function removeActiveRoute(){
   if(state.routes.length<=1)return false;
-  try{commitActiveRoute();state.routes=state.routes.filter(route=>route.id!==state.activeRouteId);const route=state.routes[0];state.activeRouteId=route.id;installRoute(route);closeRouteEditors();ensureAnnoNumbers();updateRouteControls();fit();renderSpec();saveState();return true;}
+  try{commitActiveRoute();if(overviewExcludedRoutes.delete(state.activeRouteId))saveOverviewSelection();state.routes=state.routes.filter(route=>route.id!==state.activeRouteId);const route=state.routes[0];state.activeRouteId=route.id;installRoute(route);closeRouteEditors();ensureAnnoNumbers();updateRouteControls();fit();renderSpec();saveState();return true;}
   catch(error){$('routeStatus').textContent=error.message;return false;}
 }
 function calculateAllRoutes(){
   try{
+    if(projectTab==='overview'){
+      const selected=new Set(overviewRoutes().map(route=>route.id));
+      if(!selected.size)return false;
+      commitActiveRoute();
+      for(const route of state.routes)if(selected.has(route.id))route.calc=true;
+      if(selected.has(state.activeRouteId))state.calc=true;
+      updateOverview();draw();renderSpec();saveState();$('overviewStatus').textContent='Разбиение выбранных трасс рассчитано.';return true;
+    }
     commitActiveRoute();state.routes.forEach(route=>route.calc=route.segs.length>0);state.calc=state.segs.length>0;
     state.specScope='all';updateRouteControls();draw();renderSpec();saveState();$('routeStatus').textContent='Разбиение рассчитано для всех непустых трасс.';return true;
-  }catch(error){$('routeStatus').textContent=error.message;return false;}
+  }catch(error){$(projectTab==='overview'?'overviewStatus':'routeStatus').textContent=error.message;return false;}
 }
 function specForScope(){
-  const entries=specificationRoutes();if(entries.length===1)return computeSpec();
+  const entries=specificationRoutes();if(entries.length===1&&projectTab!=='overview')return computeSpec();
   const specs=entries.map(route=>withRoute(route,()=>({...computeSpec(),route})));
   const result={module:'По трассам',parts:new Map(),joints:{total:0,mod:0,corners:0,nku:0,tr:0},routes:specs};
   for(const key of ['totalLen','straightLen','vert','horiz','nkuBlocks','trBlocks','endCap','mounts','lenHoriz','lenUp','lenDown'])result[key]=specs.reduce((sum,spec)=>sum+spec[key],0);
@@ -235,10 +300,22 @@ function routeSummaryRows(){
   }));
 }
 function initRoutesUI(){
-  if(!state.routes.length)state.routes=[activeRouteData()];routesUIReady=true;updateRouteControls();
-  $('routeSelect').addEventListener('change',()=>switchRoute($('routeSelect').value));
-  $('routeAdd').onclick=()=>addRoute($('routeKind').value);
-  $('routeCopy').onclick=()=>addRoute('TR_NKU',true);$('routeRemove').onclick=removeActiveRoute;$('calcAll').onclick=calculateAllRoutes;
+  if(!state.routes.length)state.routes=[activeRouteData()];
+  try{
+    const saved=JSON.parse(localStorage.getItem(STORAGE_STATE+'.overview'));
+    overviewExcludedRoutes.clear();
+    if(Array.isArray(saved))for(const route of state.routes)if(saved.includes(route.id))overviewExcludedRoutes.add(route.id);
+  }catch(error){}
+  state.showAllRoutes=false;state.specScope='active';routesUIReady=true;updateRouteControls();
+  $('routeSelect').addEventListener('change',()=>{
+    if(switchRoute($('routeSelect').value)){$('pathStatus').textContent='';$('manualLength').value='';}
+  });
+  $('routeAdd').onclick=()=>addRoute($('routeKind').value,false,true);
+  $('routeCopy').onclick=()=>addRoute('TR_NKU',true,true);$('routeRemove').onclick=removeActiveRoute;$('calcAll').onclick=calculateAllRoutes;
+  $('openOverview').onclick=()=>openProjectTab('overview');
+  $('selectAllRoutes').onclick=()=>{overviewExcludedRoutes.clear();saveOverviewSelection();$('overviewStatus').textContent='';updateOverview();fit();renderSpec();};
+  $('addManualSegment').onclick=()=>{$('pathStatus').textContent=appendRouteSegment($('manualDirection').value,$('manualLength').value);};
+  $('manualLength').addEventListener('keydown',event=>{if(event.key==='Enter')$('addManualSegment').onclick();});
   $('routeName').addEventListener('input',()=>{if(!$('routeName').value.trim()){$('routeStatus').textContent='Введите название трассы.';return;}state.routeName=$('routeName').value.trim();$('routeStatus').textContent='';saveState();const selected=$('routeSelect').selectedOptions?.[0];if(selected)selected.textContent=state.routeName;draw();renderSpec();});
   for(const axis of ['X','Y','Z'])$('route'+axis).addEventListener('input',()=>{
     try{
@@ -250,8 +327,6 @@ function initRoutesUI(){
       $('routeStatus').textContent='';draw();saveState();
     }catch(error){$('routeStatus').textContent=error.message;}
   });
-  $('showAllRoutes').addEventListener('change',()=>{state.showAllRoutes=$('showAllRoutes').checked;updateRouteControls();fit();saveState();});
   $('showAllDimensions').addEventListener('change',()=>{state.showAllDimensions=$('showAllDimensions').checked;draw();saveState();});
-  $('specScope').addEventListener('change',()=>{state.specScope=$('specScope').value;renderSpec();saveState();});
 }
 function projectRouteDelta(view,[x,y,z]){return view==='ISO'?[(x-y)*C,(x+y)*S-z]:view==='TOP'?[x,y]:view==='FRONT'?[x,-z]:view==='BACK'?[-x,-z]:view==='LEFT'?[y,-z]:[-y,-z];}

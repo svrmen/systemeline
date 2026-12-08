@@ -33,11 +33,13 @@ check('actual empty-project startup initializes the route picker and add button'
  const b=browser();b.boot();assert.equal(b.sandbox.window.systemelineReady,true);assert.equal(b.run('state.routes.length'),1);assert.equal(b.elements.get('routeSelect').value,'r1');assert.equal(typeof b.elements.get('routeAdd').onclick,'function');
  assert.equal(b.elements.get('routeAdd').onclick(),'r2');assert.equal(b.run('state.routes.length'),2);assert.equal(b.run('state.activeRouteId'),'r2');assert.equal(b.elements.get('routeSelect').options.length,2);
 });
-check('creation from empty startup builds two feeds and an NKU link and reloads',()=>{
+check('creation from empty startup builds two independent feeds and preserves an empty link draft on reload',()=>{
  const b=browser();b.boot();b.run("addEquipment('TR');addEquipment('NKU');$('routeStartEquipment').value='e1';$('routeEndEquipment').value='e2';routeColumnControl('start','e1',null);routeColumnControl('end','e2','c1')");
  assert.equal(b.elements.get('routeBuild').onclick(),true,b.elements.get('routeStatus').textContent);
  assert.equal(b.elements.get('routeCopy').onclick(),'r2');b.run("$('routeKind').value='NKU_NKU'");assert.equal(b.elements.get('routeAdd').onclick(),'r3');
- assert.equal(b.run('boundRouteGap()'),null);assert.equal(b.run('specForScope().nkuBlocks'),4);assert.equal(b.run('specForScope().trBlocks'),2);
+ assert.equal(b.run('state.segs.length'),0);assert.equal(b.run('state.routeBindings.start'),null);
+ b.elements.get('openOverview').onclick();assert.equal(b.run('visibleRoutes().length'),2);
+ assert.equal(b.run('specForScope().nkuBlocks'),2);assert.equal(b.run('specForScope().trBlocks'),2);
  const before=b.run('JSON.stringify(projectSnapshot())'),saved=b.storage.get('BUS_PROJECT_V7');assert.ok(saved);
  const reload=browser({storage:b.storage});reload.boot();assert.equal(reload.run('JSON.stringify(projectSnapshot())'),before);assert.equal(reload.run('state.routes.length'),3);assert.equal(reload.run('state.equipment.length'),4);
 });
