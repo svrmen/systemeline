@@ -1,6 +1,6 @@
 /* Route contexts reuse the established geometry engine synchronously. No renderer,
    persistence, or event may run with another route's parameters left installed. */
-const SYSTEMELINE_BUILD='20261208-route-overview-1';
+const SYSTEMELINE_BUILD='20261209-wide-export-1';
 function showStartupFailure(){
   let banner=document.getElementById('startupFailure');
   if(!banner){banner=document.createElement('div');banner.id='startupFailure';(document.querySelector('header')??document.body).appendChild(banner);}
@@ -100,8 +100,9 @@ function sceneFloorBounds(){return unionBounds([...sceneRoutes().map(route=>with
 function sceneProjectedBounds(){return unionBounds([...sceneRoutes().map(route=>withRoute(route,routeBoundsProjected)),...equipmentBounds(true)],['X','Y']);}
 function routeDimensionLabel(label){return (projectTab==='overview'||state.showAllRoutes)&&state.showAllDimensions&&state.routes.length>1?`${state.routeName} · ${label}`:label;}
 function drawSceneRoutes(){
-  beginVisualFrame();
-  dimLayer.innerHTML='';dimensionBoxes=[];
+  if(measuringRasterBounds)visualFrame.active=false;
+  else beginVisualFrame();
+  if(!rasterFrame){dimLayer.innerHTML='';dimensionBoxes=[];}
   const routes=sceneRoutes().sort((a,b)=>Number(a.id===state.activeRouteId)-Number(b.id===state.activeRouteId));
   const activeId=state.activeRouteId;
   try{for(const route of routes)withRoute(route,()=>{
@@ -110,7 +111,7 @@ function drawSceneRoutes(){
   });drawEquipmentObjects();flushVisualFrame();
   for(const route of routes)withRoute(route,()=>{
     routeInteractive=projectTab!=='overview'&&route.id===activeId;
-    if(!routeInteractive&&state.drawAnnoLines){ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);drawRouteAnnotations(ctx);ctx.restore();}
+    if(!rasterFrame&&!routeInteractive&&state.drawAnnoLines){ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);drawRouteAnnotations(ctx);ctx.restore();}
     if(routes.length>1&&!state.routeBindings.start)drawText3(originTop(),state.routeName,'center',-24/scale,'#365a83');
   });}finally{visualFrame.active=false;routeInteractive=true;}
 }
@@ -287,11 +288,11 @@ function exportScopeReady(){
   if(!specificationRoutes().some(route=>route.segs.length)){msg.textContent='Нет участков для экспорта.';return false;}return true;
 }
 function captureProjectViews(all=state.showAllRoutes){
-  const previous={view:viewMode,projection:proj,panX,panY,scale,all:state.showAllRoutes,equipmentEditMode:state.equipmentEditMode};
+  const previous=state.showAllRoutes;
   try{
-    state.showAllRoutes=all;state.equipmentEditMode=false;
-    return PROJECT_VIEWS.map(view=>{setProjection(view);const canvas=captureWithOverlay();return {name:view,src:canvas.toDataURL('image/png')};});
-  }finally{viewMode=previous.view;proj=previous.projection;panX=previous.panX;panY=previous.panY;scale=previous.scale;state.showAllRoutes=previous.all;state.equipmentEditMode=previous.equipmentEditMode;document.querySelectorAll('.viewbtn[data-view]').forEach(button=>button.classList.toggle('active',button.dataset.view===viewMode));draw();}
+    state.showAllRoutes=all;
+    return PROJECT_VIEWS.map(view=>({name:view,src:captureWithOverlay(view).toDataURL('image/png')}));
+  }finally{state.showAllRoutes=previous;}
 }
 function routeSummaryRows(){
   return specificationRoutes().map(route=>withRoute(route,()=>{

@@ -8,8 +8,8 @@
   [hidden]{display:none!important}
   :root{--bg:#f6f6f6;--card:#fff;--border:#ddd;--shadow:0 6px 18px rgba(0,0,0,.06)}
   html,body{margin:0;background:var(--bg);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Arial}
-  header{max-width:1160px;margin:12px auto 8px;padding:0 16px}
-  .wrap{max-width:1160px;margin:0 auto 20px;padding:0 16px;display:grid;grid-template-columns:420px minmax(0,1fr);gap:16px}
+  header{margin:12px auto 8px;padding:0 16px}
+  .wrap{margin:0 auto 20px;padding:0 16px;display:grid;grid-template-columns:clamp(340px,25vw,450px) minmax(0,1fr);gap:16px}
   input,textarea,select{box-sizing:border-box}
   .panel{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;min-height:760px}
   .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center;margin:10px 0}
@@ -19,7 +19,7 @@
   textarea{min-height:84px;resize:vertical}
   .btn{display:inline-block;padding:8px 12px;border:1px solid var(--border);border-radius:10px;background:#fff;cursor:pointer}
   .viewer{position:relative;min-width:0;background:#fff;border:1px solid var(--border);border-radius:12px;height:760px;overflow:hidden;touch-action:none;overscroll-behavior:contain}
-  @media(min-width:921px){.viewer{position:sticky;top:12px;height:min(760px,calc(100dvh - 24px))}}
+  @media(min-width:921px){.viewer{position:sticky;top:12px;height:max(420px,calc(100dvh - 28px))}}
   @media(max-width:920px){.wrap{grid-template-columns:minmax(0,1fr);padding:0 10px;gap:10px}.viewer{order:-1;height:clamp(380px,52dvh,520px)}.panel{min-height:0;min-width:0}.row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.viewbtn{padding:5px 7px;font-size:12px}}
   .viewbar-top{position:absolute;left:8px;right:8px;top:8px;display:flex;gap:6px;z-index:12;justify-content:center;flex-wrap:wrap;user-select:none}
   .viewbar-bottom{position:absolute;left:8px;right:8px;bottom:8px;display:flex;gap:6px;z-index:12;justify-content:center;flex-wrap:wrap;user-select:none}
@@ -51,7 +51,7 @@
   table{width:100%;border-collapse:collapse;margin-top:6px}
   th,td{padding:6px 8px;border-bottom:1px solid #eee;text-align:left}
   .money{font-variant-numeric:tabular-nums}
-  #costTable{max-width:1134px;margin:0 auto 24px;padding:16px;background:#fff;border:1px solid var(--border);border-radius:12px}
+  #costTable{margin:0 16px 24px;padding:16px;background:#fff;border:1px solid var(--border);border-radius:12px}
   #costTable h3{margin:0 0 6px}#costTable p{color:#555;margin:0 0 12px}
   .cost-scroll{overflow-x:auto}#costTable table{min-width:760px}
   #costTable th,#costTable td{vertical-align:top;padding:12px}
@@ -375,14 +375,14 @@
 </div>
 
 <!-- Bump every local asset revision together when the HTML/module contract changes. -->
-<script src="demo-seed.js?v=20261208-route-overview-1"></script>
-<script src="vendor/xlsx.full.min.js?v=20261208-route-overview-1"></script>
-<script src="tariff-import.js?v=20261208-route-overview-1"></script>
-<script src="cad-export.js?v=20261208-route-overview-1"></script>
-<script src="routes.js?v=20261208-route-overview-1"></script>
-<script src="equipment.js?v=20261208-route-overview-1"></script>
-<script src="nku-columns.js?v=20261208-route-overview-1"></script>
-<script src="visual-style.js?v=20261208-route-overview-1"></script>
+<script src="demo-seed.js?v=20261209-wide-export-1"></script>
+<script src="vendor/xlsx.full.min.js?v=20261209-wide-export-1"></script>
+<script src="tariff-import.js?v=20261209-wide-export-1"></script>
+<script src="cad-export.js?v=20261209-wide-export-1"></script>
+<script src="routes.js?v=20261209-wide-export-1"></script>
+<script src="equipment.js?v=20261209-wide-export-1"></script>
+<script src="nku-columns.js?v=20261209-wide-export-1"></script>
+<script src="visual-style.js?v=20261209-wide-export-1"></script>
 <script>
 /* ===== ДАННЫЕ ===== */
 const R_AL=[400,500,630,800,1000,1200,1250,1600,2000,2500,3200,4000,5000];
@@ -409,7 +409,8 @@ const STORAGE_PRICE_OLD='BUS_PUBLIC_DEMO_BUS_PRICE_V3';
 
 /* ===== УТИЛИТЫ ===== */
 const $=id=>document.getElementById(id);
-const wrap=$('wrap'), cvs=$('view'), ctx=cvs.getContext('2d');
+const wrap=$('wrap'), cvs=$('view');
+let ctx=cvs.getContext('2d');
 const giz=$('gizmo'), gz=giz.getContext('2d'), tag=$('tag');
 const dimLayer=$('dimLayer'), annoLayer=$('annoLayer');
 const pop=$('lenPopup'), lenInput=$('lenInput'), hint=$('hint');
@@ -421,7 +422,7 @@ let viewMode='ISO';
 const DPR=Math.max(1,window.devicePixelRatio||1), ISO=Math.PI/6, C=Math.cos(ISO), S=Math.sin(ISO);
 let proj=(x,y,z)=>[(x-y)*C,(x+y)*S - z];
 
-function setProjection(mode){
+function useProjection(mode){
   viewMode=mode;
   if(mode==='ISO') proj=(x,y,z)=>[(x-y)*C,(x+y)*S - z];
   if(mode==='TOP') proj=(x,y,z)=>[ x, y ];
@@ -429,14 +430,21 @@ function setProjection(mode){
   if(mode==='BACK') proj=(x,y,z)=>[ -x, -z ];
   if(mode==='LEFT') proj=(x,y,z)=>[ y, -z ];
   if(mode==='RIGHT') proj=(x,y,z)=>[ -y, -z ];
+}
+function setProjection(mode){
+  useProjection(mode);
   document.querySelectorAll('.viewbtn[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===mode));
   fit();
 }
 document.querySelectorAll('.viewbtn[data-view]').forEach(b=>b.addEventListener('click',()=>setProjection(b.dataset.view)));
 
 let panX=0, panY=0, scale=1;
-function apply(){ ctx.setTransform(DPR*scale,0,0,DPR*scale,panX*DPR,panY*DPR); }
-function resize(){ cvs.width=Math.floor(wrap.clientWidth*DPR); cvs.height=Math.floor(wrap.clientHeight*DPR); draw(); }
+let rasterFrame=null, measuringRasterBounds=null;
+function drawingWidth(){return rasterFrame?.width??wrap.clientWidth;}
+function drawingHeight(){return rasterFrame?.height??wrap.clientHeight;}
+function drawingDensity(){return rasterFrame?.density??DPR;}
+function apply(){const density=drawingDensity();ctx.setTransform(density*scale,0,0,density*scale,panX*density,panY*density);}
+function resize(){ cvs.width=Math.floor(wrap.clientWidth*DPR); cvs.height=Math.floor(wrap.clientHeight*DPR); fit(); }
 addEventListener('resize',resize);
 
 /* panning/zoom */
@@ -518,18 +526,30 @@ const DXF_COLORS={BUS:3,ELBOW:5,JOINT:2,MOUNT:1,CAB:8,ENDCAP:6,ANNOT:7,FLOOR:9};
 function pushDXF(a,b,layer){ if(!DXF_COLLECT) return; const type=cadMeta.type;DXF_ENT.push({a,b,layer,group:cadGroup,meta:{...cadMeta,route:cadMeta.equipmentId?'PROJECT':state.activeRouteId,routeName:cadMeta.equipmentId?'Оборудование проекта':state.routeName,material:$('mat').value,rating:Number($('rating').value),ip:$('ip').value,conductors:conductorLabel(),bindings:{...state.routeBindings},ports:{...state.routePorts},reference:['ST','EL','JPK','FE','FET','GETB','EC','HF','HE'].includes(type)?refFor(type,Number($('rating').value)):undefined}}); }
 
 /* ===== РИСОВАНИЕ 3D/2D ЛИНИЙ ===== */
+function measureRasterPoints(points){
+  if(!measuringRasterBounds)return false;
+  for(const [x,y] of points){
+    const b=measuringRasterBounds;
+    b.minX=Math.min(b.minX,x);b.minY=Math.min(b.minY,y);
+    b.maxX=Math.max(b.maxX,x);b.maxY=Math.max(b.maxY,y);
+  }
+  return true;
+}
 function line3(a,b,col='#111',lw=1/scale,layer='BUS'){
   const p=proj(...a), q=proj(...b);
+  if(measureRasterPoints([p,q]))return;
   if(!hideTechnicalPrimitive(layer)&&!(layer==='ANNOT'&&queueVisualOverlay(p,q,col,lw))){ctx.lineWidth=lw; ctx.strokeStyle=col; ctx.beginPath(); ctx.moveTo(p[0],p[1]); ctx.lineTo(q[0],q[1]); ctx.stroke();}
   pushDXF(p,q,layer);
 }
 function line3Dashed(a,b,col='#777',lw=1/scale,dash=[6/scale,6/scale],layer='FLOOR'){
   const p=proj(...a), q=proj(...b);
+  if(measureRasterPoints([p,q]))return;
   ctx.save(); ctx.setLineDash(dash); ctx.lineWidth=lw; ctx.strokeStyle=col; ctx.beginPath(); ctx.moveTo(p[0],p[1]); ctx.lineTo(q[0],q[1]); ctx.stroke(); ctx.restore();
   pushDXF(p,q,layer);
 }
 function fillPoly3(pts, fill, alpha,layer='BUS'){
   const p=pts.map(v=>proj(...v));
+  if(measureRasterPoints(p))return;
   if(layer==='FLOOR'&&drawingStyle())return;
   ctx.save(); ctx.globalAlpha=alpha; ctx.fillStyle=fill; ctx.beginPath();
   ctx.moveTo(p[0][0],p[0][1]); for(let i=1;i<p.length;i++) ctx.lineTo(p[i][0],p[i][1]); ctx.closePath(); if(!drawingStyle()&&!hideTechnicalPrimitive(layer))ctx.fill(); ctx.restore();
@@ -537,7 +557,9 @@ function fillPoly3(pts, fill, alpha,layer='BUS'){
 }
 function drawText3(p,text,align='center',dy=-6/scale,fill='#888'){
   const s=proj(...p);
-  ctx.save(); ctx.setTransform(DPR*scale,0,0,DPR*scale,panX*DPR,panY*DPR);
+  if(measureRasterPoints([s]))return;
+  const density=drawingDensity();
+  ctx.save(); ctx.setTransform(density*scale,0,0,density*scale,panX*density,panY*density);
   ctx.fillStyle=fill; ctx.font=`${12/scale}px system-ui`; ctx.textAlign=align; ctx.textBaseline='bottom';
   ctx.fillText(text, s[0], s[1]+dy);
   ctx.restore();
@@ -750,8 +772,9 @@ function dimensionPosition(key,base,text){
       y+=size.h+8;
     }
   }
-  x=Math.max(size.w/2+6,Math.min(wrap.clientWidth-size.w/2-6,x));
-  y=Math.max(size.h/2+viewerTopInset(),Math.min(wrap.clientHeight-size.h/2-48,y));
+  const sideInset=rasterFrame?24:6;
+  x=Math.max(size.w/2+sideInset,Math.min(drawingWidth()-size.w/2-sideInset,x));
+  y=Math.max(size.h/2+(rasterFrame?18:viewerTopInset()),Math.min(drawingHeight()-size.h/2-(rasterFrame?18:48),y));
   dimensionBoxes.push({x,y,...size}); return {x,y};
 }
 function renderDeltaH(){
@@ -788,7 +811,7 @@ function drawPath(){
       if(state.calc){
         drawMountsSmart(startPos,cur,Ldraw,sc,ec,prev,next,bw);
       }
-      if(routeInteractive||state.showAllDimensions){
+      if(!rasterFrame&&(routeInteractive||state.showAllDimensions)){
       const mid=adv(startPos,cur.dir,Ldraw/2); const p2=proj(...mid); const base=localToScreen(p2[0],p2[1]);
       const label=routeDimensionLabel((axis(cur.dir)==='Z'?'H':'L')+' ось = '+L+' мм');
       const key=i; const placed=dimensionPosition(key,base,label); const x=placed.x,y=placed.y;
@@ -813,7 +836,7 @@ function drawPath(){
     pos=adv(pos,cur.dir,L);
   }
   if(state.calc)for(const joint of connectionLayout()){drawConnection(joint,bw);cadMeta={};}
-  if(routeInteractive)renderDeltaH();
+  if(!rasterFrame&&routeInteractive)renderDeltaH();
 }
 
 /* джойстик направления */
@@ -927,10 +950,10 @@ function ensureAnnoNumbers(){
 function annotationLayout(a,view=viewMode){
   const p=ensurePos(a,view);if(!p)return null;
   const anchor=localToScreen(p.ax,p.ay),center=localToScreen(p.bx,p.by);
-  const w=Math.min(Math.max(130,a.text.length*7+64),Math.min(260,wrap.clientWidth-24));
+  const w=Math.min(Math.max(130,a.text.length*7+64),Math.min(rasterFrame?380:260,drawingWidth()-24));
   const lines=Math.max(1,Math.ceil(a.text.length/Math.max(8,(w-58)/7))),h=lines*18+20;
-  const x=Math.max(w/2+12,Math.min(wrap.clientWidth-w/2-12,center.x));
-  const y=Math.max(90+h/2,Math.min(wrap.clientHeight-100-h/2,center.y));
+  const x=Math.max(w/2+12,Math.min(drawingWidth()-w/2-12,center.x));
+  const y=Math.max((rasterFrame?18:90)+h/2,Math.min(drawingHeight()-(rasterFrame?18:100)-h/2,center.y));
   return {anchor,x,y,w,h};
 }
 function openAnnoEditor(a,point){
@@ -1239,7 +1262,7 @@ function wrapCanvasText(context,text,width){
 function drawCalloutLabel(context,layout,text){
   context.save();context.font='12px system-ui';
   const lines=wrapCanvasText(context,text,layout.w-20),height=lines.length*18+16;
-  const x=layout.x,y=Math.max(height/2+12,Math.min(wrap.clientHeight-height/2-12,layout.y));
+  const x=layout.x,y=Math.max(height/2+12,Math.min(drawingHeight()-height/2-12,layout.y));
   const left=x-layout.w/2,top=y-height/2,anchor=layout.anchor;
   context.strokeStyle='#365a83';context.lineWidth=1.5;context.beginPath();context.moveTo(anchor.x,anchor.y);
   context.lineTo(Math.max(left,Math.min(left+layout.w,anchor.x)),Math.max(top,Math.min(top+height,anchor.y)));context.stroke();
@@ -1285,15 +1308,36 @@ function drawRouteAnnotations(ctx2){
     ctx2.fillStyle='#2d6cdf'; ctx2.beginPath(); ctx2.arc(aScr.x,aScr.y,5,0,Math.PI*2); ctx2.fill();
   });
 }
-function captureWithOverlay(){
-  const prev=state.drawAnnoLines;
+function captureWithOverlay(mode=viewMode){
+  const screen={ctx,viewMode,proj,panX,panY,scale,dimensionBoxes,cadGroup,cadMeta,visual:{...visualFrame},equipmentEditMode:state.equipmentEditMode};
+  const drawExportGeometry=()=>{drawFloorBounded();drawSceneRoutes();drawFloorZeroLine();};
   try{
-    state.drawAnnoLines=false;draw();
-    const off=document.createElement('canvas');off.width=cvs.width;off.height=cvs.height;const c2=off.getContext('2d');
-    if(!c2)throw new Error('Не удалось подготовить изображение.');
-    c2.fillStyle='#fff';c2.fillRect(0,0,off.width,off.height);c2.drawImage(cvs,0,0);
-    c2.save();c2.setTransform(DPR,0,0,DPR,0,0);drawOverlayToCanvas(c2);c2.restore();return off;
-  }finally{state.drawAnnoLines=prev;draw();}
+    useProjection(mode);state.equipmentEditMode=false;
+    rasterFrame={width:1600,height:1000,density:Math.min(DPR,2)};
+    const bounds={minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity};
+    measuringRasterBounds=bounds;drawExportGeometry();
+    for(const route of visibleRoutes())for(const anno of route.annos){
+      const position=anno.pos[mode];if(position)measureRasterPoints([[position.ax,position.ay]]);
+    }
+    measuringRasterBounds=null;
+    if(!Object.values(bounds).every(Number.isFinite))throw new Error('Нет геометрии для выгрузки.');
+    const width=Math.max(1,bounds.maxX-bounds.minX),height=Math.max(1,bounds.maxY-bounds.minY),padding=64;
+    rasterFrame.height=Math.round(Math.max(900,Math.min(1800,height/width*(rasterFrame.width-2*padding)+2*padding)));
+    scale=Math.min((rasterFrame.width-2*padding)/width,(rasterFrame.height-2*padding)/height);
+    panX=rasterFrame.width/2-scale*(bounds.minX+bounds.maxX)/2;
+    panY=rasterFrame.height/2-scale*(bounds.minY+bounds.maxY)/2;
+    const off=document.createElement('canvas');
+    off.width=rasterFrame.width*rasterFrame.density;off.height=rasterFrame.height*rasterFrame.density;
+    ctx=off.getContext('2d');if(!ctx)throw new Error('Не удалось подготовить изображение.');
+    ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,off.width,off.height);
+    apply();drawExportGeometry();
+    ctx.setTransform(rasterFrame.density,0,0,rasterFrame.density,0,0);drawOverlayToCanvas(ctx);
+    return off;
+  }finally{
+    ({ctx,viewMode,proj,panX,panY,scale,dimensionBoxes,cadGroup,cadMeta}=screen);
+    Object.assign(visualFrame,screen.visual);state.equipmentEditMode=screen.equipmentEditMode;
+    measuringRasterBounds=null;rasterFrame=null;
+  }
 }
 
 /* ===== ЭКСПОРТ (PNG/PDF/XLS/DXF/CSV) ===== */
@@ -1302,7 +1346,10 @@ function captureWithOverlay(){
 function showExportPreview(title){$('exportTitle').textContent=title;$('exportContent').innerHTML='';$('exportPreview').style.display='flex';$('exportClose').focus({preventScroll:true});}
 $('exportClose').onclick=()=>{$('exportPreview').style.display='none';$('exportContent').innerHTML='';};
 $('exportPreview').addEventListener('keydown',event=>{if(event.key==='Escape')$('exportClose').onclick();});
-$('savePNG').onclick=()=>{ const off=captureWithOverlay(); const url=off.toDataURL('image/png'); const a=document.createElement('a'); a.href=url; a.download=`bus_${viewMode.toLowerCase()}.png`; a.click(); };
+$('savePNG').onclick=()=>{
+  try{const off=captureWithOverlay();const a=document.createElement('a');a.href=off.toDataURL('image/png');a.download=`bus_${viewMode.toLowerCase()}.png`;a.click();}
+  catch(error){msg.textContent='Не удалось подготовить PNG: '+error.message;}
+};
 
 $('savePNGAll').onclick=()=>{
   try{
@@ -1372,7 +1419,7 @@ $('saveXLS').onclick=()=>{
 function buildPrintableProject(images){
     const sp=specForScope(), calcData=costForScope(sp);
     const m=Object.fromEntries(Object.entries(state.meta).map(([key,value])=>[key,escapeHtml(value)]));
-    const scopeLabel=sp.routes?'Все трассы':escapeHtml(state.routeName);
+    const scopeLabel=sp.routes?(projectTab==='overview'?'Выбранные трассы':'Все трассы'):escapeHtml(state.routeName);
     const css=`<style>
       @page{size:A4;margin:10mm}
       body{font:12px Arial,Helvetica,sans-serif;color:#111}
@@ -1380,7 +1427,7 @@ function buildPrintableProject(images){
       .frame{position:absolute; inset:8mm; border:1px solid #000;}
       .title{position:absolute; right:8mm; bottom:8mm; border:1px solid #000; padding:6px 8px; font-size:11px}
       h1,h2{margin:0 0 8px}
-      img{display:block;max-width:100%;max-height:220mm;width:auto;height:auto;object-fit:contain;margin:auto;border:1px solid #ccc; padding:4px; background:#fff}
+      img{display:block;box-sizing:border-box;max-width:100%;max-height:214mm;width:auto;height:auto;object-fit:contain;margin:auto;border:1px solid #ccc; padding:4px; background:#fff}
       table{border-collapse:collapse;width:100%}
       th,td{border:1px solid #ccc;padding:4px 6px;vertical-align:top}
       .r{text-align:right}
