@@ -20,7 +20,7 @@
   .btn{display:inline-block;padding:8px 12px;border:1px solid var(--border);border-radius:10px;background:#fff;cursor:pointer}
   .viewer{position:relative;min-width:0;background:#fff;border:1px solid var(--border);border-radius:12px;height:760px;overflow:hidden;touch-action:none;overscroll-behavior:contain}
   @media(min-width:921px){.viewer{position:sticky;top:12px;height:min(760px,calc(100dvh - 24px))}}
-  @media(max-width:920px){.wrap{grid-template-columns:minmax(0,1fr);padding:0 10px}.viewer{order:-1;height:680px}.panel{min-height:0;min-width:0}.row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.viewbtn{padding:5px 7px;font-size:12px}}
+  @media(max-width:920px){.wrap{grid-template-columns:minmax(0,1fr);padding:0 10px;gap:10px}.viewer{order:-1;height:clamp(380px,52dvh,520px)}.panel{min-height:0;min-width:0}.row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.viewbtn{padding:5px 7px;font-size:12px}}
   .viewbar-top{position:absolute;left:8px;right:8px;top:8px;display:flex;gap:6px;z-index:12;justify-content:center;flex-wrap:wrap;user-select:none}
   .viewbar-bottom{position:absolute;left:8px;right:8px;bottom:8px;display:flex;gap:6px;z-index:12;justify-content:center;flex-wrap:wrap;user-select:none}
   .viewbtn{padding:6px 10px;border:1px solid var(--border);border-radius:999px;background:#fff;cursor:pointer;box-shadow:var(--shadow);font-size:13px}
@@ -70,7 +70,7 @@
   #priceCard{width:min(980px,90vw);max-height:88vh;overflow:auto;background:#fff;border-radius:14px;border:1px solid #ddd;box-shadow:var(--shadow);padding:14px}
   #priceCard textarea{width:100%;min-height:220px;border:1px solid #cfcfcf;border-radius:10px;padding:10px;font-family:ui-monospace,Consolas,monospace;background:#fafafa}
   /* Вкладки */
-  .tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+  .tabs{grid-column:1/-1;order:-2;display:flex;flex-wrap:wrap;gap:8px}
   .plan-route{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)}
   .plan-route label{overflow-wrap:anywhere}
   .plan-route small{display:block;margin-left:20px}
@@ -88,13 +88,13 @@
 <header><small style="display:block;color:#555">Демонстрационная версия</small><b>Конфигуратор шинопровода</b> — трасса, визуализация, спецификация и бюджет<p style="font-size:13px;line-height:1.5">Открыт пример Cu 3200 А / IP55. Меняйте трассу и параметры; свой Excel-тариф можно загрузить через «₽ Прайс». Данные сохраняются в вашем браузере. Встроенные цены — только для 6 позиций примера, по тарифу от 25.01.2026.</p></header>
 
 <div class="wrap">
-  <div class="panel">
-    <div class="tabs">
+  <nav class="tabs" aria-label="Разделы проекта">
       <button class="tab active" data-tab="route">Редактор трассы</button>
       <button class="tab" data-tab="overview">Общий план</button>
       <button class="tab" data-tab="equipment">Оборудование</button>
       <button class="tab" data-tab="meta">Данные проекта</button>
-    </div>
+  </nav>
+  <div class="panel">
 
     <!-- TAB: ТРАССА -->
     <div id="tab-route">
